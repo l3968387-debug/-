@@ -31,7 +31,7 @@ export const CITIES: CityLocation[] = [
 
   // البصرة وأقضيتها
   {id: 'basra', name: 'البصرة (المركز)', governorate: 'محافظة البصرة', country: 'العراق', latitude: 30.5085, longitude: 47.7804, timezone: 'Asia/Baghdad'},
-  {id: 'zubair', name: 'قضاء الزبير', governorate: 'محافظة البصرة', country: 'العراق', latitude: 30.3919, longitude: 47.7014, timezone: 'Asia/Baghdad'},
+  {id: 'zubair', name: 'قضاء الزبير', governorate: 'محافظة البصرة', country: 'العراق', latitude: 30.3921, longitude: 47.7018, timezone: 'Asia/Baghdad'},
   {id: 'abu-al-khasib', name: 'قضاء أبو الخصيب', governorate: 'محافظة البصرة', country: 'العراق', latitude: 30.4539, longitude: 47.9886, timezone: 'Asia/Baghdad'},
   {id: 'fao', name: 'قضاء الفاو', governorate: 'محافظة البصرة', country: 'العراق', latitude: 29.9742, longitude: 48.4731, timezone: 'Asia/Baghdad'},
   {id: 'shatt-al-arab', name: 'قضاء شط العرب', governorate: 'محافظة البصرة', country: 'العراق', latitude: 30.5458, longitude: 47.8781, timezone: 'Asia/Baghdad'},

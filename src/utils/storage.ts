@@ -1,4 +1,4 @@
-import {DEFAULT_CITY} from '../data/cities';
+import {CITIES, DEFAULT_CITY} from '../data/cities';
 import type {AppSettings, CityLocation, DuaItem, TasbihState} from '../types';
 import {getTodayKey} from './numerals';
 
@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   numerals: 'arabic-indic',
   method: 'iraq',
-  prayerCalcVersion: 2,
+  prayerCalcVersion: 3,
   customAngles: {fajr: 18.0, maghrib: 4.0, isha: 14.0},
   prayerOffsets: {
     fajr: 0,
@@ -65,16 +65,22 @@ export function loadSettings(): AppSettings {
         : parsed.method && ['iraq', 'tehran', 'sistani', 'custom'].includes(parsed.method)
         ? parsed.method
         : 'iraq';
+    const savedCity = parsed.city;
+    const syncedCity = savedCity
+      ? !savedCity.isCustom && !savedCity.isAuto
+        ? CITIES.find((c) => c.id === savedCity.id) ?? savedCity
+        : savedCity
+      : DEFAULT_CITY;
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
       method: resolvedMethod,
-      prayerCalcVersion: 2,
+      prayerCalcVersion: 3,
       customAngles: {...DEFAULT_SETTINGS.customAngles, ...(parsed.customAngles ?? {})},
       prayerOffsets: {...DEFAULT_SETTINGS.prayerOffsets, ...(parsed.prayerOffsets ?? {})},
       prayerAlerts: {...DEFAULT_SETTINGS.prayerAlerts, ...(parsed.prayerAlerts ?? {})},
       adhanVoices: parsed.adhanVoices ?? {},
-      city: parsed.city ?? DEFAULT_CITY,
+      city: syncedCity,
       eventReminders: parsed.eventReminders ?? DEFAULT_SETTINGS.eventReminders,
       customTexts: parsed.customTexts ?? {},
       bookmarkedDuas: parsed.bookmarkedDuas ?? [],

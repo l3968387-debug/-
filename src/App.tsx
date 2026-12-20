@@ -170,8 +170,19 @@ export default function App() {
     setSettings((prev) => ({...prev, ...patch}));
   };
 
-  // Prayer calculations (memoized per day/location/method)
-  const daySignature = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+  // Prayer calculations (memoized per city-local day/location/method)
+  const daySignature = (() => {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: settings.city.timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(now);
+    } catch {
+      return `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+    }
+  })();
   const computed = useMemo(
     () =>
       calculatePrayerTimes(

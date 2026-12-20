@@ -235,8 +235,8 @@ export function calculatePrayerTimes(
     jdBase + 1
   );
 
-  // Align to the exact start of the displayed minute (:00 seconds) so the
-  // countdown hits 00:00:00 and the Adhan fires at the exact clock minute.
+  // Align to the start of the entered minute (:00 seconds) matching Haqibat Al-Mu'min
+  // and Iraqi prayer tables (Al-Zubayr: Fajr 05:15, Sunrise 06:41, Dhuhr 11:46, Maghrib 17:08).
   const toMinuteDate = (localSolarHour: number, offsetMinutes = 0, dayShift = 0): Date => {
     const localClockHour = localSolarHour + tzOffsetHours - longitude / 15;
     const midnightUtc = Date.UTC(year, month - 1, day + dayShift, 0, 0, 0);
