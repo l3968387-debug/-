@@ -52,6 +52,7 @@ export interface AppSettings {
   prayerOffsets: Record<PrayerKey, number>;
   prayerAlerts: Record<PrayerKey, boolean>;
   playAdhanAudio: boolean;
+  showPersistentTimesNotif?: boolean;
   adhanVolume: number;
   selectedAdhanVoice: AdhanVoiceId;
   adhanVoices: Partial<Record<Exclude<AdhanVoiceId, 'chime'>, AdhanVoiceMeta>>;

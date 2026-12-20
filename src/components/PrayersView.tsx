@@ -28,6 +28,14 @@ import {
   stopAdhanAudio,
 } from '../utils/audio';
 import {AdhanVoicePicker} from './AdhanVoicePicker';
+import {PersistentTimesBarCard} from './PersistentTimesBarCard';
+import {
+  ADHAN_BANNERS,
+  getNotificationPermission,
+  isInsideEmbeddedFrame,
+  requestNotificationPermission,
+  type NotificationPermissionState,
+} from '../utils/notifications';
 
 interface PrayersViewProps {
   settings: AppSettings;
@@ -39,6 +47,8 @@ interface PrayersViewProps {
   onAddCustomCity: (city: CityLocation) => void;
   onDeleteCustomCity: (id: string) => void;
   onOpenSettings: () => void;
+  onTestAdhan: (prayerKey?: PrayerKey) => Promise<boolean>;
+  onTogglePersistentBar: (enable: boolean) => Promise<boolean>;
 }
 
 const ALL_GOVERNORATES_VALUE = '__all__';
@@ -54,6 +64,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
   onAddCustomCity,
   onDeleteCustomCity,
   onOpenSettings,
+  onTestAdhan,
+  onTogglePersistentBar,
 }) => {
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [citySearch, setCitySearch] = useState('');
@@ -71,6 +83,10 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
   const [isPlayingAdhan, setIsPlayingAdhan] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermissionState>(() =>
+    getNotificationPermission()
+  );
+  const [notifStatusMsg, setNotifStatusMsg] = useState<string | null>(null);
 
   const methodSpec = CALCULATION_METHODS[settings.method];
 
@@ -630,8 +646,205 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
           </div>
         </section>
 
-        {/* Adhan Audio & Full Text */}
+        {/* Adhan Notifications, Audio & Full Text */}
         <section className="lg:col-span-6 space-y-6">
+          {/* Phone Notification Control Card */}
+          <div className="rounded-3xl bg-white dark:bg-[#0D221B] border border-[#0B3D2E]/10 dark:border-white/10 p-5 sm:p-6 space-y-4">
+            <div className="flex items-start gap-3.5">
+              <img
+                src="/pwa-192x192.png"
+                alt="شعار حقيبة المؤمن"
+                className="h-12 w-12 rounded-2xl border border-[#C69B3C]/40 shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-2xl font-bold text-[#0B3D2E] dark:text-[#EDF2EE]">
+                  إشعارات الأذان وشريط المواقيت على الهاتف
+                </h2>
+                <p className="mt-0.5 text-xs leading-5 text-[#546A62] dark:text-[#9CB1A8]">
+                  ثبّت شريط المواقيت الأربعة (الصبح · الشروق · الظهر · المغرب) في شريط إشعارات الهاتف بنفس تصميم حقيبة المؤمن.
+                </p>
+              </div>
+            </div>
+
+            {/* Live Preview matching the Android persistent prayer-times notification bar */}
+            <div className="space-y-2.5">
+              <PersistentTimesBarCard
+                cityName={settings.city.name}
+                timezone={settings.city.timezone}
+                numerals={settings.numerals}
+                times={computed.times}
+                nextKey={nextPrayer.key}
+                isTomorrow={nextPrayer.isTomorrow}
+              />
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const nextState = !settings.showPersistentTimesNotif;
+                  const pinned = await onTogglePersistentBar(nextState);
+                  const latest = getNotificationPermission();
+                  setNotifPermission(latest);
+                  if (!nextState) {
+                    setNotifStatusMsg('تم إخفاء شريط المواقيت الدائم من إشعارات الهاتف.');
+                  } else if (pinned) {
+                    setNotifStatusMsg('تم تثبيت شريط المواقيت! اسحب شريط الإشعارات من أعلى الهاتف لتراه.');
+                  } else if (isInsideEmbeddedFrame()) {
+                    setNotifStatusMsg(
+                      'المعاينة الحالية داخل إطار لا يسمح بإشعارات النظام. افتح رابط التطبيق المنشور في متصفح Chrome على هاتفك (أو ثبّته على الشاشة الرئيسية) ثم اضغط هذا الزر واسمح بالإشعارات.'
+                    );
+                  } else if (latest === 'denied') {
+                    setNotifStatusMsg(
+                      'الإشعارات محظورة في المتصفح: اضغط أيقونة القفل بجانب الرابط ← الأذونات ← الإشعارات ← سماح.'
+                    );
+                  } else {
+                    setNotifStatusMsg('لتثبيت الشريط في إشعارات الهاتف، اضغط «سماح» عند ظهور طلب إذن الإشعارات.');
+                  }
+                }}
+                className={`w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold min-h-[46px] transition-colors ${
+                  settings.showPersistentTimesNotif
+                    ? 'border border-[#0B3D2E]/25 dark:border-[#DFBE6F]/40 bg-[#0B3D2E]/6 dark:bg-[#C69B3C]/12 text-[#0B3D2E] dark:text-[#DFBE6F]'
+                    : 'bg-[#0B3D2E] dark:bg-[#C69B3C] text-white dark:text-[#071A14]'
+                }`}
+              >
+                <Bell className="h-4 w-4" />
+                <span>
+                  {settings.showPersistentTimesNotif
+                    ? 'إيقاف شريط المواقيت الدائم على الهاتف'
+                    : 'تثبيت شريط المواقيت الدائم على الهاتف'}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-3.5 py-2.5 rounded-xl bg-[#F6F7F4] dark:bg-[#081712]">
+              <span className="text-[#4D635B] dark:text-[#A9BCB4]">حالة الإشعارات:</span>
+              <span
+                className={`font-bold ${
+                  notifPermission === 'granted'
+                    ? 'text-[#0B3D2E] dark:text-[#DFBE6F]'
+                    : notifPermission === 'denied'
+                    ? 'text-red-700 dark:text-red-400'
+                    : 'text-[#9E7928] dark:text-[#DFBE6F]'
+                }`}
+              >
+                {notifPermission === 'granted'
+                  ? 'مفعّلة وجاهزة'
+                  : notifPermission === 'denied'
+                  ? 'محظورة — اسمح بها من إعدادات المتصفح'
+                  : notifPermission === 'unsupported'
+                  ? 'غير مدعومة في هذا المتصفح'
+                  : 'غير مفعّلة بعد'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {notifPermission !== 'granted' && notifPermission !== 'unsupported' && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const perm = await requestNotificationPermission();
+                    setNotifPermission(perm);
+                    setNotifStatusMsg(
+                      perm === 'granted'
+                        ? 'تم تفعيل إشعارات الأذان بنجاح.'
+                        : 'لم يتم منح إذن الإشعارات. يمكنك تفعيله من إعدادات المتصفح للموقع.'
+                    );
+                  }}
+                  className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B3D2E] dark:bg-[#C69B3C] px-4 py-2.5 text-xs font-semibold text-white dark:text-[#071A14] min-h-[44px]"
+                >
+                  <Bell className="h-4 w-4" />
+                  <span>تفعيل إشعارات الأذان</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const shown = await onTestAdhan();
+                  const latest = getNotificationPermission();
+                  setNotifPermission(latest);
+                  setNotifStatusMsg(
+                    shown
+                      ? 'تم إرسال إشعار الأذان بشعاره وصورته إلى شريط الهاتف الآن.'
+                      : 'ظهر تنبيه الأذان داخل التطبيق؛ لتظهير الإشعار بشريط الهاتف امنح إذن الإشعارات أولاً.'
+                  );
+                }}
+                className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#0B3D2E]/20 dark:border-white/20 px-4 py-2.5 text-xs font-semibold text-[#0B3D2E] dark:text-[#DFBE6F] hover:bg-[#0B3D2E]/5 dark:hover:bg-white/5 min-h-[44px]"
+              >
+                <Volume2 className="h-4 w-4" />
+                <span>تجربة إشعار الأذان الآن</span>
+              </button>
+            </div>
+
+            {/* Visual Preview of the 3 Prayer Adhan Banners */}
+            <div className="pt-2 space-y-2.5 border-t border-[#0B3D2E]/8 dark:border-white/8">
+              <div className="text-xs font-semibold text-[#3C524A] dark:text-[#C0D1C9]">
+                شعارات وصور الأذانات (اضغط لأي وقت لمعاينته وسماعه):
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    {key: 'fajr' as const, label: 'أذان الصبح', img: ADHAN_BANNERS.fajr},
+                    {key: 'dhuhr' as const, label: 'الظهرين', img: ADHAN_BANNERS.dhuhr},
+                    {key: 'maghrib' as const, label: 'المغرب والعشاء', img: ADHAN_BANNERS.maghrib},
+                  ] as const
+                ).map((item) => {
+                  const tClock = formatClockTime(
+                    computed.times[item.key],
+                    settings.city.timezone,
+                    settings.numerals
+                  );
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={async () => {
+                        const shown = await onTestAdhan(item.key);
+                        setNotifPermission(getNotificationPermission());
+                        setNotifStatusMsg(
+                          shown
+                            ? `تم إرسال إشعار ${item.label} بشعاره وصورته إلى الهاتف.`
+                            : `تم عرض شعار ${item.label} داخل التطبيق؛ فعّل إذن الإشعارات ليظهر في شريط الهاتف.`
+                        );
+                      }}
+                      className="group relative overflow-hidden rounded-2xl border border-[#0B3D2E]/12 dark:border-white/12 text-right focus:outline-none focus:ring-2 focus:ring-[#C69B3C]"
+                    >
+                      <div className="relative h-20 w-full">
+                        <img
+                          src={item.img}
+                          alt={item.label}
+                          className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/10"
+                        />
+                        <img
+                          src="/pwa-192x192.png"
+                          alt=""
+                          className="absolute top-1.5 right-1.5 h-5 w-5 rounded-md border border-[#DFBE6F]/60 shadow"
+                        />
+                        <div className="absolute bottom-1.5 right-2 left-2 text-white">
+                          <div className="text-[11px] font-bold leading-tight truncate">
+                            {item.label}
+                          </div>
+                          <div className="text-[10px] text-[#DFBE6F] tabular-nums leading-tight">
+                            {tClock.time} {tClock.period}
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {notifStatusMsg && (
+              <p className="text-xs leading-5 text-[#0B3D2E] dark:text-[#DFBE6F]">
+                {notifStatusMsg}
+              </p>
+            )}
+          </div>
+
           <div className="rounded-3xl bg-white dark:bg-[#0D221B] border border-[#0B3D2E]/10 dark:border-white/10 p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#0B3D2E]/8 dark:border-white/8">
               <div>

@@ -14,7 +14,7 @@ import {
   Settings,
   CircleDot,
 } from 'lucide-react';
-import type {AppRoute, AppSettings, ImamSaying, ReligiousEvent} from '../types';
+import type {AppRoute, AppSettings, ImamSaying, PrayerKey, ReligiousEvent} from '../types';
 import {
   CALCULATION_METHODS,
   type ActivePrayerPeriod,
@@ -23,17 +23,24 @@ import {
 import {formatClockTime, formatCountdown, formatDigits} from '../utils/numerals';
 import type {HijriDateParts} from '../utils/hijri';
 import {PWAInstallButton} from './PWAInstallButton';
+import {PersistentTimesBarCard} from './PersistentTimesBarCard';
+import {
+  getNotificationPermission,
+  isInsideEmbeddedFrame,
+} from '../utils/notifications';
 
 interface HomeViewProps {
   settings: AppSettings;
   gregorianFormatted: string;
   hijri: HijriDateParts;
+  prayerTimes: Record<PrayerKey, Date>;
   nextPrayer: NextPrayerInfo;
   activePeriod: ActivePrayerPeriod;
   dailySaying: ImamSaying;
   upcomingReminder: {event: ReligiousEvent; daysLeft: number} | null;
   todayTasbihCount: number;
   onNavigate: (route: AppRoute) => void;
+  onTogglePersistentBar: (enable: boolean) => Promise<boolean>;
 }
 
 const HERO_IMAGE = '/src/assets/images/hero_mosque_emerald_1797766264712.jpg';
@@ -42,14 +49,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
   settings,
   gregorianFormatted,
   hijri,
+  prayerTimes,
   nextPrayer,
   activePeriod,
   dailySaying,
   upcomingReminder,
   todayTasbihCount,
   onNavigate,
+  onTogglePersistentBar,
 }) => {
   const [copiedSaying, setCopiedSaying] = React.useState(false);
+  const [barFeedback, setBarFeedback] = React.useState<string | null>(null);
 
   const nextClock = formatClockTime(nextPrayer.time, settings.city.timezone, settings.numerals);
   const methodSpec = CALCULATION_METHODS[settings.method];
@@ -192,6 +202,63 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </button>
         </div>
       </section>
+
+      {/* 4-column persistent-style prayer times strip (الصبح · الشروق · الظهر · المغرب) */}
+      <div className="space-y-2">
+        <PersistentTimesBarCard
+          cityName={settings.city.name}
+          timezone={settings.city.timezone}
+          numerals={settings.numerals}
+          times={prayerTimes}
+          nextKey={nextPrayer.key}
+          isTomorrow={nextPrayer.isTomorrow}
+          onClick={() => onNavigate('prayers')}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <button
+            type="button"
+            onClick={async () => {
+              const nextState = !settings.showPersistentTimesNotif;
+              const pinned = await onTogglePersistentBar(nextState);
+              if (!nextState) {
+                setBarFeedback('تم إزالة الشريط من إشعارات الهاتف.');
+              } else if (pinned) {
+                setBarFeedback('تم تثبيت الشريط! اسحب شريط الإشعارات من أعلى الهاتف لتراه.');
+              } else if (isInsideEmbeddedFrame()) {
+                setBarFeedback(
+                  'لإظهاره في شريط الهاتف الحقيقي، افتح التطبيق مباشرةً في متصفح Chrome على هاتفك ثم اضغط هذا الزر.'
+                );
+              } else if (getNotificationPermission() === 'denied') {
+                setBarFeedback(
+                  'الإشعارات محظورة: اضغط أيقونة القفل بجانب الرابط ← الأذونات ← الإشعارات ← سماح.'
+                );
+              } else {
+                setBarFeedback('اضغط «سماح» عند ظهور طلب الإشعارات ليظهر الشريط أعلى هاتفك.');
+              }
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B3D2E] dark:text-[#DFBE6F] hover:underline min-h-[36px]"
+          >
+            <Bell className="h-3.5 w-3.5" />
+            <span>
+              {settings.showPersistentTimesNotif
+                ? 'مُثبّت في شريط الهاتف · إيقاف'
+                : 'تثبيت هذا الشريط في إشعارات الهاتف'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('prayers')}
+            className="text-xs text-[#546A62] dark:text-[#A4B7AF] hover:underline"
+          >
+            كل المواقيت والشعارات
+          </button>
+        </div>
+        {barFeedback && (
+          <p className="text-xs leading-5 text-[#0B3D2E] dark:text-[#DFBE6F] bg-[#0B3D2E]/6 dark:bg-[#C69B3C]/12 rounded-xl px-3.5 py-2">
+            {barFeedback}
+          </p>
+        )}
+      </div>
 
       {/* Upcoming event reminder notice (if applicable) */}
       {upcomingReminder && (

@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     isha: true,
   },
   playAdhanAudio: true,
+  showPersistentTimesNotif: false,
   adhanVolume: 0.75,
   selectedAdhanVoice: 'chime',
   adhanVoices: {},

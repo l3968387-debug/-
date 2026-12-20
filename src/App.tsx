@@ -41,7 +41,19 @@ import {daysUntilHijriDate, getGregorianFormatted, getHijriDate} from './utils/h
 import {RELIGIOUS_EVENTS} from './data/events';
 import {getDailySaying} from './data/sayings';
 import {formatClockTime, getTodayKey} from './utils/numerals';
-import {playAdhanOrChime, stopAdhanAudio, unlockAudio} from './utils/audio';
+import {
+  ADHAN_VOICE_OPTIONS,
+  playAdhanOrChime,
+  stopAdhanAudio,
+  unlockAudio,
+} from './utils/audio';
+import {
+  closePersistentTimesNotification,
+  requestNotificationPermission,
+  showAdhanNotification,
+  showPersistentTimesNotification,
+} from './utils/notifications';
+import {AdhanAlertModal} from './components/AdhanAlertModal';
 import {HomeView} from './components/HomeView';
 import {PrayersView} from './components/PrayersView';
 import {DuasView} from './components/DuasView';
@@ -63,6 +75,9 @@ export default function App() {
   const [activeAdhanBanner, setActiveAdhanBanner] = useState<{
     prayer: PrayerKey;
     label: string;
+    timeText: string;
+    isTest?: boolean;
+    modalOpen: boolean;
   } | null>(null);
 
   const triggeredAlertsRef = useRef<Set<string>>(new Set());
@@ -115,6 +130,24 @@ export default function App() {
     return () => {
       window.removeEventListener('pointerdown', handleFirstGesture);
       window.removeEventListener('keydown', handleFirstGesture);
+    };
+  }, []);
+
+  // Listen to Service Worker notification button actions (Stop Adhan / Open App)
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const handleSwMessage = (event: MessageEvent) => {
+      const data = event.data as {type?: string} | undefined;
+      if (data?.type === 'STOP_ADHAN') {
+        stopAdhanAudio();
+        setActiveAdhanBanner(null);
+      } else if (data?.type === 'OPEN_PRAYERS') {
+        setRoute('prayers');
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleSwMessage);
     };
   }, []);
 
@@ -204,7 +237,13 @@ export default function App() {
         if (diffMs >= 0 && diffMs < 90000 && !triggeredAlertsRef.current.has(alertKey)) {
           triggeredAlertsRef.current.add(alertKey);
           const label = PRAYER_LABELS[key];
-          setActiveAdhanBanner({prayer: key, label});
+          const clk = formatClockTime(
+            computed.times[key],
+            settings.city.timezone,
+            settings.numerals
+          );
+          const timeText = `${clk.time} ${clk.period}`;
+          setActiveAdhanBanner({prayer: key, label, timeText, modalOpen: true});
           if (settings.playAdhanAudio) {
             const remoteUrl =
               settings.selectedAdhanVoice !== 'chime'
@@ -217,21 +256,12 @@ export default function App() {
               remoteUrl
             ).catch(() => {});
           }
-          if ('Notification' in window && Notification.permission === 'granted') {
-            const clk = formatClockTime(
-              computed.times[key],
-              settings.city.timezone,
-              settings.numerals
-            );
-            try {
-              new Notification(`حان الآن وقت ${label}`, {
-                body: `${settings.city.name} · ${clk.time} ${clk.period}`,
-                icon: '/pwa-192x192.png',
-              });
-            } catch {
-              // ignore
-            }
-          }
+          void showAdhanNotification({
+            title: `حان الآن وقت ${label}`,
+            body: `${settings.city.name} · ${timeText} — الله أكبر`,
+            tag: `adhan-${todayKey}-${key}`,
+            prayerKey: key,
+          });
         }
       }
     },
@@ -248,10 +278,116 @@ export default function App() {
     ]
   );
 
+  const handleTestAdhan = useCallback(
+    async (targetKey?: PrayerKey) => {
+      unlockAudio();
+      const perm = await requestNotificationPermission();
+      const chosenKey = targetKey ?? nextPrayer.key;
+      const targetDate = targetKey ? computed.times[targetKey] : new Date();
+      const clk = formatClockTime(targetDate, settings.city.timezone, settings.numerals);
+      const timeText = `${clk.time} ${clk.period}`;
+      const label = PRAYER_LABELS[chosenKey];
+
+      setActiveAdhanBanner({
+        prayer: chosenKey,
+        label,
+        timeText,
+        isTest: true,
+        modalOpen: true,
+      });
+
+      const remoteUrl =
+        settings.selectedAdhanVoice !== 'chime'
+          ? settings.adhanVoices[settings.selectedAdhanVoice]?.remoteUrl
+          : undefined;
+      void playAdhanOrChime(
+        settings.adhanVolume,
+        settings.selectedAdhanVoice,
+        undefined,
+        remoteUrl
+      ).catch(() => {});
+
+      if (perm === 'granted') {
+        return await showAdhanNotification({
+          title: `حان الآن وقت ${label}`,
+          body: `${settings.city.name} · ${timeText} — الله أكبر`,
+          tag: `adhan-test-${chosenKey}-${Date.now()}`,
+          prayerKey: chosenKey,
+        });
+      }
+      return false;
+    },
+    [
+      computed.times,
+      nextPrayer.key,
+      settings.adhanVolume,
+      settings.adhanVoices,
+      settings.city.name,
+      settings.city.timezone,
+      settings.numerals,
+      settings.selectedAdhanVoice,
+    ]
+  );
+
   // Trigger Adhan immediately on the 1-second tick & on screen wake
   useEffect(() => {
     checkAndTriggerAdhan(now);
   }, [now, checkAndTriggerAdhan]);
+
+  // Keep the silent persistent 4-column prayer-times bar synced on the phone notification shade
+  useEffect(() => {
+    if (!settings.showPersistentTimesNotif) return;
+    const fmt = (d: Date) => {
+      const c = formatClockTime(d, settings.city.timezone, settings.numerals);
+      return `${c.time} ${c.period}`;
+    };
+    void showPersistentTimesNotification({
+      cityName: settings.city.name,
+      fajr: fmt(computed.times.fajr),
+      sunrise: fmt(computed.times.sunrise),
+      dhuhr: fmt(computed.times.dhuhr),
+      maghrib: fmt(computed.times.maghrib),
+    });
+  }, [
+    settings.showPersistentTimesNotif,
+    settings.city.name,
+    settings.city.timezone,
+    settings.numerals,
+    computed.times,
+  ]);
+
+  const handleTogglePersistentBar = useCallback(
+    async (enable: boolean): Promise<boolean> => {
+      if (!enable) {
+        updateSettings({showPersistentTimesNotif: false});
+        await closePersistentTimesNotification();
+        return false;
+      }
+      const perm = await requestNotificationPermission();
+      if (perm !== 'granted') {
+        updateSettings({showPersistentTimesNotif: false});
+        return false;
+      }
+      updateSettings({showPersistentTimesNotif: true});
+      const fmt = (d: Date) => {
+        const c = formatClockTime(d, settings.city.timezone, settings.numerals);
+        return `${c.time} ${c.period}`;
+      };
+      return await showPersistentTimesNotification({
+        cityName: settings.city.name,
+        fajr: fmt(computed.times.fajr),
+        sunrise: fmt(computed.times.sunrise),
+        dhuhr: fmt(computed.times.dhuhr),
+        maghrib: fmt(computed.times.maghrib),
+      });
+    },
+    [
+      computed.times,
+      settings.city.name,
+      settings.city.timezone,
+      settings.numerals,
+    ]
+  );
 
   // Also schedule an exact-millisecond timer for the next prayer so it fires right at :00.000
   useEffect(() => {
@@ -435,16 +571,29 @@ export default function App() {
         </div>
       </header>
 
-      {/* Live Adhan Alert Banner */}
-      {activeAdhanBanner && (
+      {/* Live Adhan Alert Banner (shown when modal is dismissed but audio stays active) */}
+      {activeAdhanBanner && !activeAdhanBanner.modalOpen && (
         <div
           role="alert"
           className="bg-[#0B3D2E] border-b border-[#C69B3C]/60 text-white px-4 py-3"
         >
           <div className="mx-auto max-w-6xl flex items-center justify-between gap-4">
-            <div className="text-sm font-semibold">
-              حان الآن وقت {activeAdhanBanner.label} حسب توقيت {settings.city.name}
-            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setActiveAdhanBanner((prev) => (prev ? {...prev, modalOpen: true} : null))
+              }
+              className="flex items-center gap-2.5 text-right text-sm font-semibold min-w-0"
+            >
+              <img
+                src="/pwa-192x192.png"
+                alt=""
+                className="h-7 w-7 rounded-lg shrink-0"
+              />
+              <span className="truncate">
+                حان الآن وقت {activeAdhanBanner.label} · {activeAdhanBanner.timeText}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -452,13 +601,37 @@ export default function App() {
                 setActiveAdhanBanner(null);
               }}
               aria-label="إيقاف التنبيه"
-              className="inline-flex items-center gap-1 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25 whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#C69B3C] text-[#071A14] px-3 py-1.5 text-xs font-bold hover:bg-[#DFBE6F] whitespace-nowrap shrink-0"
             >
               <X className="h-3.5 w-3.5" />
-              <span>إيقاف</span>
+              <span>إيقاف الأذان</span>
             </button>
           </div>
         </div>
+      )}
+
+      {/* Full-attention Adhan Alert Modal (appears right as Adhan enters) */}
+      {activeAdhanBanner?.modalOpen && (
+        <AdhanAlertModal
+          prayerKey={activeAdhanBanner.prayer}
+          label={activeAdhanBanner.label}
+          cityName={settings.city.name}
+          timeText={activeAdhanBanner.timeText}
+          voiceName={
+            (
+              ADHAN_VOICE_OPTIONS.find((v) => v.id === settings.selectedAdhanVoice) ??
+              ADHAN_VOICE_OPTIONS[0]
+            ).name
+          }
+          isTest={activeAdhanBanner.isTest}
+          onStopAndClose={() => {
+            stopAdhanAudio();
+            setActiveAdhanBanner(null);
+          }}
+          onDismissOnly={() =>
+            setActiveAdhanBanner((prev) => (prev ? {...prev, modalOpen: false} : null))
+          }
+        />
       )}
 
       {/* Main Content */}
@@ -468,12 +641,14 @@ export default function App() {
             settings={settings}
             gregorianFormatted={gregorianFormatted}
             hijri={hijri}
+            prayerTimes={computed.times}
             nextPrayer={nextPrayer}
             activePeriod={activePeriod}
             dailySaying={dailySaying}
             upcomingReminder={upcomingReminder}
             todayTasbihCount={tasbih.todayCompletions}
             onNavigate={handleNavigate}
+            onTogglePersistentBar={handleTogglePersistentBar}
           />
         )}
         {route === 'prayers' && (
@@ -487,6 +662,8 @@ export default function App() {
             onAddCustomCity={handleAddCustomCity}
             onDeleteCustomCity={handleDeleteCustomCity}
             onOpenSettings={() => handleNavigate('settings')}
+            onTestAdhan={handleTestAdhan}
+            onTogglePersistentBar={handleTogglePersistentBar}
           />
         )}
         {route === 'duas' && (
