@@ -1,0 +1,6 @@
+{
+  "name": "حقيبة المؤمن",
+  "description": "تطبيق إسلامي شامل يعمل دون إنترنت لأوقات الصلاة حسب المذهب الجعفري، نص الأذان، الأدعية والزيارات، تسبيح الزهراء، اتجاه القبلة، المناسبات الدينية، وأقوال الإمام علي عليه السلام.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
