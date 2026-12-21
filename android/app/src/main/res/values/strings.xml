@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">حقيبة المؤمن</string>
+    <string name="channel_times_name">شريط مواقيت الصلاة الثابت</string>
+    <string name="channel_times_desc">يعرض مواقيت الصلاة اليومية بشكل دائم في شريط إشعارات الهاتف بدون إنترنت</string>
+    <string name="channel_adhan_name">تنبيهات الأذان</string>
+    <string name="channel_adhan_desc">تنبيه وصوت الأذان عند دخول وقت كل صلاة حتى لو كانت الشاشة مطفأة أو التطبيق مغلقاً</string>
+    <string name="action_stop_adhan">إيقاف الأذان</string>
+</resources>

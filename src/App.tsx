@@ -53,6 +53,7 @@ import {
   showAdhanNotification,
   showPersistentTimesNotification,
 } from './utils/notifications';
+import {syncSettingsToAndroid} from './utils/androidBridge';
 import {AdhanAlertModal} from './components/AdhanAlertModal';
 import {HomeView} from './components/HomeView';
 import {PrayersView} from './components/PrayersView';
@@ -103,9 +104,10 @@ export default function App() {
     return () => mq.removeEventListener('change', handler);
   }, [settings.theme]);
 
-  // Persist changes to localStorage
+  // Persist changes to localStorage & native Android APK bridge (if present)
   useEffect(() => {
     saveSettings(settings);
+    syncSettingsToAndroid(settings);
   }, [settings]);
 
   useEffect(() => {

@@ -181,7 +181,7 @@ export async function showPersistentTimesNotification(
     silent: true,
     requireInteraction: true,
     actions: [{action: 'open', title: 'فتح المواقيت'}],
-    data: {url: '/'},
+    data: {url: '/', keepPinned: true},
   };
 
   if ('serviceWorker' in navigator) {
@@ -194,6 +194,7 @@ export async function showPersistentTimesNotification(
         ]);
       }
       if (reg && typeof reg.showNotification === 'function') {
+        reg.active?.postMessage({type: 'ENABLE_PINNED_TIMES'});
         await reg.showNotification(title, options);
         return true;
       }
@@ -223,7 +224,9 @@ export async function closePersistentTimesNotification(): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   try {
     const reg = await navigator.serviceWorker.getRegistration();
-    if (!reg || typeof reg.getNotifications !== 'function') return;
+    if (!reg) return;
+    reg.active?.postMessage({type: 'DISABLE_PINNED_TIMES'});
+    if (typeof reg.getNotifications !== 'function') return;
     const list = await reg.getNotifications({tag: PERSISTENT_TIMES_TAG});
     for (const n of list) {
       n.close();
