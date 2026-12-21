@@ -3,6 +3,8 @@ import {ChevronUp} from 'lucide-react';
 import type {NumeralStyle, PrayerKey} from '../types';
 import {formatClockTime} from '../utils/numerals';
 
+import {getPrayerLabel} from '../utils/prayerTimes';
+
 interface PersistentTimesBarCardProps {
   cityName: string;
   timezone: string;
@@ -10,6 +12,7 @@ interface PersistentTimesBarCardProps {
   times: Record<PrayerKey, Date>;
   nextKey: PrayerKey;
   isTomorrow: boolean;
+  customLabels?: Partial<Record<PrayerKey, string>>;
   onClick?: () => void;
 }
 
@@ -25,13 +28,14 @@ export const PersistentTimesBarCard: React.FC<PersistentTimesBarCardProps> = ({
   times,
   nextKey,
   isTomorrow,
+  customLabels,
   onClick,
 }) => {
   const columns: Array<{key: PrayerKey; label: string}> = [
-    {key: 'fajr', label: 'الصبح'},
-    {key: 'sunrise', label: 'الشروق'},
-    {key: 'dhuhr', label: 'الظهر'},
-    {key: 'maghrib', label: 'المغرب'},
+    {key: 'fajr', label: getPrayerLabel('fajr', customLabels, true)},
+    {key: 'sunrise', label: getPrayerLabel('sunrise', customLabels, true)},
+    {key: 'dhuhr', label: getPrayerLabel('dhuhr', customLabels, true)},
+    {key: 'maghrib', label: getPrayerLabel('maghrib', customLabels, true)},
   ];
 
   const content = (

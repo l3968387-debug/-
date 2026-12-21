@@ -50,6 +50,7 @@ export interface AppSettings {
   prayerCalcVersion?: number;
   customAngles: CustomAngles;
   prayerOffsets: Record<PrayerKey, number>;
+  customPrayerLabels?: Partial<Record<PrayerKey, string>>;
   prayerAlerts: Record<PrayerKey, boolean>;
   playAdhanAudio: boolean;
   showPersistentTimesNotif?: boolean;

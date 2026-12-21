@@ -17,13 +17,15 @@ import type {
   TasbihState,
   ThemeMode,
 } from '../types';
-import {CALCULATION_METHODS, PRAYER_LABELS, PRAYER_ORDER} from '../utils/prayerTimes';
+import {CALCULATION_METHODS} from '../utils/prayerTimes';
 import {formatDigits} from '../utils/numerals';
 import {AdhanVoicePicker} from './AdhanVoicePicker';
+import {PrayerAdjustPanel} from './PrayerAdjustPanel';
 import {PWAInstallButton} from './PWAInstallButton';
 
 interface SettingsViewProps {
   settings: AppSettings;
+  prayerTimes: Record<PrayerKey, Date>;
   tasbih: TasbihState;
   customDuas: DuaItem[];
   customCities: CityLocation[];
@@ -38,6 +40,7 @@ interface SettingsViewProps {
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
+  prayerTimes,
   tasbih,
   customDuas,
   customCities,
@@ -103,15 +106,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         ? 'تم تفعيل إشعارات الأذان والمناسبات.'
         : 'لم يتم منح إذن الإشعارات.'
     );
-  };
-
-  const updateOffset = (key: PrayerKey, nextVal: number) => {
-    onUpdateSettings({
-      prayerOffsets: {
-        ...settings.prayerOffsets,
-        [key]: Math.max(-15, Math.min(15, nextVal)),
-      },
-    });
   };
 
   const themes: {id: ThemeMode; label: string; icon: React.FC<{className?: string}>}[] = [
@@ -316,45 +310,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Fine-tune per-prayer minutes */}
-        <div className="space-y-2.5 pt-2 border-t border-[#0B3D2E]/8 dark:border-white/8">
-          <div className="text-xs font-semibold text-[#546A62] dark:text-[#9CB1A8]">
-            الضبط اليدوي للدقائق (الاحتياط)
+        {/* Fine-tune per-prayer minutes and display names */}
+        <div className="space-y-3 pt-3 border-t border-[#0B3D2E]/8 dark:border-white/8">
+          <div className="text-xs font-bold text-[#0B3D2E] dark:text-[#EDF2EE]">
+            ضبط المواقيت والأسماء (حقيبة المؤمن / الكوثر)
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {PRAYER_ORDER.map((key) => {
-              const val = settings.prayerOffsets[key];
-              return (
-                <div
-                  key={key}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-[#F6F7F4] dark:bg-[#091A14] px-3 py-2"
-                >
-                  <span className="text-xs font-semibold text-[#10241D] dark:text-[#EDF2EE]">
-                    {PRAYER_LABELS[key]}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => updateOffset(key, val - 1)}
-                      className="h-7 w-7 rounded-lg border border-[#0B3D2E]/15 dark:border-white/15 text-xs font-bold"
-                    >
-                      −
-                    </button>
-                    <span className="min-w-[28px] text-center text-xs font-bold tabular-nums">
-                      {formatDigits(`${val > 0 ? '+' : ''}${val}`, settings.numerals)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => updateOffset(key, val + 1)}
-                      className="h-7 w-7 rounded-lg border border-[#0B3D2E]/15 dark:border-white/15 text-xs font-bold"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <PrayerAdjustPanel
+            settings={settings}
+            prayerTimes={prayerTimes}
+            onUpdateSettings={onUpdateSettings}
+          />
         </div>
       </section>
 

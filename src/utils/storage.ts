@@ -11,16 +11,17 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   numerals: 'arabic-indic',
   method: 'iraq',
-  prayerCalcVersion: 3,
+  prayerCalcVersion: 4,
   customAngles: {fajr: 18.0, maghrib: 4.0, isha: 14.0},
   prayerOffsets: {
     fajr: 0,
-    sunrise: 0,
+    sunrise: 1,
     dhuhr: 0,
     asr: 0,
-    maghrib: 0,
+    maghrib: -1,
     isha: 0,
   },
+  customPrayerLabels: {},
   prayerAlerts: {
     fajr: true,
     sunrise: false,
@@ -36,7 +37,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   adhanVoices: {},
   hasCustomAdhanAudio: false,
   customAdhanFileName: '',
-  hijriOffset: 0,
+  hijriOffset: -1,
   fontSizeScale: 1.15,
   tasbihVibration: true,
   tasbihSound: true,
@@ -65,6 +66,19 @@ export function loadSettings(): AppSettings {
         : parsed.method && ['iraq', 'tehran', 'sistani', 'custom'].includes(parsed.method)
         ? parsed.method
         : 'iraq';
+    const needsV4Calibration = !parsed.prayerCalcVersion || parsed.prayerCalcVersion < 4;
+    const baseOffsets = {...DEFAULT_SETTINGS.prayerOffsets, ...(parsed.prayerOffsets ?? {})};
+    const resolvedOffsets = needsV4Calibration
+      ? {
+          ...baseOffsets,
+          sunrise: (parsed.prayerOffsets?.sunrise ?? 0) === 0 ? 1 : baseOffsets.sunrise,
+          maghrib: (parsed.prayerOffsets?.maghrib ?? 0) === 0 ? -1 : baseOffsets.maghrib,
+        }
+      : baseOffsets;
+    const resolvedHijriOffset =
+      needsV4Calibration && (parsed.hijriOffset ?? 0) === 0
+        ? -1
+        : parsed.hijriOffset ?? DEFAULT_SETTINGS.hijriOffset;
     const savedCity = parsed.city;
     const syncedCity = savedCity
       ? !savedCity.isCustom && !savedCity.isAuto
@@ -75,9 +89,11 @@ export function loadSettings(): AppSettings {
       ...DEFAULT_SETTINGS,
       ...parsed,
       method: resolvedMethod,
-      prayerCalcVersion: 3,
+      prayerCalcVersion: 4,
+      hijriOffset: resolvedHijriOffset,
       customAngles: {...DEFAULT_SETTINGS.customAngles, ...(parsed.customAngles ?? {})},
-      prayerOffsets: {...DEFAULT_SETTINGS.prayerOffsets, ...(parsed.prayerOffsets ?? {})},
+      prayerOffsets: resolvedOffsets,
+      customPrayerLabels: parsed.customPrayerLabels ?? {},
       prayerAlerts: {...DEFAULT_SETTINGS.prayerAlerts, ...(parsed.prayerAlerts ?? {})},
       adhanVoices: parsed.adhanVoices ?? {},
       city: syncedCity,

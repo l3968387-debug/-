@@ -137,6 +137,12 @@ export interface PersistentTimesPayload {
   sunrise: string;
   dhuhr: string;
   maghrib: string;
+  labels?: {
+    fajr?: string;
+    sunrise?: string;
+    dhuhr?: string;
+    maghrib?: string;
+  };
 }
 
 interface PersistentNotificationOptions extends NotificationOptions {
@@ -156,8 +162,13 @@ export async function showPersistentTimesNotification(
     return false;
   }
 
+  const fajrLabel = payload.labels?.fajr?.trim() || 'الصبح';
+  const sunriseLabel = payload.labels?.sunrise?.trim() || 'الشروق';
+  const dhuhrLabel = payload.labels?.dhuhr?.trim() || 'الظهر';
+  const maghribLabel = payload.labels?.maghrib?.trim() || 'المغرب';
+
   const title = `حقيبة المؤمن · ${payload.cityName}`;
-  const body = `الصبح ${payload.fajr} | الشروق ${payload.sunrise} | الظهر ${payload.dhuhr} | المغرب ${payload.maghrib}`;
+  const body = `${fajrLabel} ${payload.fajr} | ${sunriseLabel} ${payload.sunrise} | ${dhuhrLabel} ${payload.dhuhr} | ${maghribLabel} ${payload.maghrib}`;
 
   const options: PersistentNotificationOptions = {
     body,

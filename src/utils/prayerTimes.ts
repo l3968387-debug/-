@@ -58,6 +58,25 @@ export const PRAYER_LABELS: Record<PrayerKey, string> = {
   isha: 'العشاء (انقضاء الشفق)',
 };
 
+export const PRAYER_SHORT_LABELS: Record<PrayerKey, string> = {
+  fajr: 'الصبح',
+  sunrise: 'الشروق',
+  dhuhr: 'الظهر',
+  asr: 'العصر',
+  maghrib: 'المغرب',
+  isha: 'العشاء',
+};
+
+export function getPrayerLabel(
+  key: PrayerKey,
+  customLabels?: Partial<Record<PrayerKey, string>>,
+  short = false
+): string {
+  const custom = customLabels?.[key]?.trim();
+  if (custom) return custom;
+  return short ? PRAYER_SHORT_LABELS[key] : PRAYER_LABELS[key];
+}
+
 /**
  * Primary Ja'fari prayer entries where each prayer time actually begins.
  * In Ja'fari jurisprudence:

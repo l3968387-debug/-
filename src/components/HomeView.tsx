@@ -212,6 +212,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           times={prayerTimes}
           nextKey={nextPrayer.key}
           isTomorrow={nextPrayer.isTomorrow}
+          customLabels={settings.customPrayerLabels}
           onClick={() => onNavigate('prayers')}
         />
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">

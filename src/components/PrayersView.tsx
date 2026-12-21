@@ -16,7 +16,7 @@ import {SHIA_ADHAN_LINES, SHIA_ADHAN_SOURCE} from '../data/adhan';
 import type {AppSettings, CalculationMethodId, CityLocation, PrayerKey} from '../types';
 import {
   CALCULATION_METHODS,
-  PRAYER_LABELS,
+  getPrayerLabel,
   type ActivePrayerPeriod,
   type ComputedPrayerTimes,
   type NextPrayerInfo,
@@ -29,6 +29,7 @@ import {
 } from '../utils/audio';
 import {AdhanVoicePicker} from './AdhanVoicePicker';
 import {PersistentTimesBarCard} from './PersistentTimesBarCard';
+import {PrayerAdjustPanel} from './PrayerAdjustPanel';
 import {
   ADHAN_BANNERS,
   getNotificationPermission,
@@ -87,6 +88,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
     getNotificationPermission()
   );
   const [notifStatusMsg, setNotifStatusMsg] = useState<string | null>(null);
+  const [adjustPanelOpen, setAdjustPanelOpen] = useState(false);
 
   const methodSpec = CALCULATION_METHODS[settings.method];
 
@@ -362,7 +364,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
   }> = [
     {
       key: 'fajr',
-      title: 'صلاة الصبح (الفجر)',
+      title: getPrayerLabel('fajr', settings.customPrayerLabels),
       subtitle: 'بداية وقت الفجر الصادق والإمساك',
       time: computed.times.fajr,
       isAlertable: true,
@@ -371,7 +373,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
     },
     {
       key: 'sunrise',
-      title: 'الشروق',
+      title: getPrayerLabel('sunrise', settings.customPrayerLabels),
       subtitle: 'نهاية وقت صلاة الصبح',
       time: computed.times.sunrise,
       isAlertable: true,
@@ -381,7 +383,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
     },
     {
       key: 'dhuhr',
-      title: 'الظهرين (الظهر والعصر)',
+      title: getPrayerLabel('dhuhr', settings.customPrayerLabels),
       subtitle: 'يدخل وقت الظهر عند الزوال، وتُصلّى العصر بعده مباشرةً',
       refNote: `وقت فضيلة العصر (ظل المثل): ${asrRefClock.time} ${asrRefClock.period}`,
       time: computed.times.dhuhr,
@@ -401,7 +403,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
     },
     {
       key: 'maghrib',
-      title: 'المغرب والعشاء',
+      title: getPrayerLabel('maghrib', settings.customPrayerLabels),
       subtitle: 'يدخل وقت المغرب بعد ذهاب الحمرة المشرقية، وتُصلّى العشاء بعده مباشرةً',
       refNote: `انقضاء الشفق (١٤°): ${ishaRefClock.time} ${ishaRefClock.period}`,
       time: computed.times.maghrib,
@@ -514,18 +516,37 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Ja'fari Prayer Times List */}
         <section className="lg:col-span-6 rounded-3xl bg-white dark:bg-[#0D221B] border border-[#0B3D2E]/10 dark:border-white/10 overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-[#0B3D2E]/8 dark:border-white/8">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-[#0B3D2E]/8 dark:border-white/8">
             <h2 className="text-sm font-bold text-[#0B3D2E] dark:text-[#EDF2EE]">
               المواقيت اليومية (المذهب الجعفري)
             </h2>
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="text-xs font-medium text-[#9E7928] dark:text-[#DFBE6F] hover:underline whitespace-nowrap"
-            >
-              ضبط الدقائق والزوايا
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAdjustPanelOpen((prev) => !prev)}
+                className="text-xs font-semibold text-[#0B3D2E] dark:text-[#DFBE6F] hover:underline whitespace-nowrap"
+              >
+                {adjustPanelOpen ? 'إخفاء الضبط' : 'ضبط الوقت والأسماء'}
+              </button>
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="text-xs font-medium text-[#5B7068] dark:text-[#9CB1A8] hover:underline whitespace-nowrap"
+              >
+                الإعدادات
+              </button>
+            </div>
           </div>
+
+          {adjustPanelOpen && (
+            <div className="px-5 py-4 border-b border-[#0B3D2E]/8 dark:border-white/8 bg-[#FCFDFB] dark:bg-[#0B1D17]">
+              <PrayerAdjustPanel
+                settings={settings}
+                prayerTimes={computed.times}
+                onUpdateSettings={onUpdateSettings}
+              />
+            </div>
+          )}
 
           <div className="divide-y divide-[#0B3D2E]/8 dark:divide-white/8">
             {scheduleRows.map((row) => {
@@ -609,8 +630,8 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                         onClick={() => void handleTogglePrayerAlert(row.key as PrayerKey)}
                         aria-label={
                           alertOn
-                            ? `إيقاف تنبيه ${PRAYER_LABELS[row.key as PrayerKey]}`
-                            : `تفعيل تنبيه ${PRAYER_LABELS[row.key as PrayerKey]}`
+                            ? `إيقاف تنبيه ${getPrayerLabel(row.key as PrayerKey, settings.customPrayerLabels)}`
+                            : `تفعيل تنبيه ${getPrayerLabel(row.key as PrayerKey, settings.customPrayerLabels)}`
                         }
                         className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition-colors ${
                           alertOn
@@ -675,6 +696,7 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
                 times={computed.times}
                 nextKey={nextPrayer.key}
                 isTomorrow={nextPrayer.isTomorrow}
+                customLabels={settings.customPrayerLabels}
               />
 
               <button

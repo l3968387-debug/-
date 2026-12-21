@@ -34,7 +34,7 @@ import {
   calculatePrayerTimes,
   getCurrentPrayerPeriod,
   getNextPrayer,
-  PRAYER_LABELS,
+  getPrayerLabel,
   PRAYER_ORDER,
 } from './utils/prayerTimes';
 import {daysUntilHijriDate, getGregorianFormatted, getHijriDate} from './utils/hijri';
@@ -228,10 +228,13 @@ export default function App() {
     settings.prayerOffsets,
   ]);
 
-  const nextPrayer = useMemo(
-    () => getNextPrayer(now, computed.times, tomorrowComputed.times.fajr),
-    [now, computed.times, tomorrowComputed.times.fajr]
-  );
+  const nextPrayer = useMemo(() => {
+    const info = getNextPrayer(now, computed.times, tomorrowComputed.times.fajr);
+    return {
+      ...info,
+      label: getPrayerLabel(info.key, settings.customPrayerLabels),
+    };
+  }, [now, computed.times, tomorrowComputed.times.fajr, settings.customPrayerLabels]);
 
   const activePeriod = useMemo(
     () => getCurrentPrayerPeriod(now, computed.times, computed.sunset, computed.jafariMidnight),
@@ -247,7 +250,7 @@ export default function App() {
         const alertKey = `${todayKey}-${key}`;
         if (diffMs >= 0 && diffMs < 90000 && !triggeredAlertsRef.current.has(alertKey)) {
           triggeredAlertsRef.current.add(alertKey);
-          const label = PRAYER_LABELS[key];
+          const label = getPrayerLabel(key, settings.customPrayerLabels);
           const clk = formatClockTime(
             computed.times[key],
             settings.city.timezone,
@@ -286,6 +289,7 @@ export default function App() {
       settings.city.name,
       settings.city.timezone,
       settings.numerals,
+      settings.customPrayerLabels,
     ]
   );
 
@@ -297,7 +301,7 @@ export default function App() {
       const targetDate = targetKey ? computed.times[targetKey] : new Date();
       const clk = formatClockTime(targetDate, settings.city.timezone, settings.numerals);
       const timeText = `${clk.time} ${clk.period}`;
-      const label = PRAYER_LABELS[chosenKey];
+      const label = getPrayerLabel(chosenKey, settings.customPrayerLabels);
 
       setActiveAdhanBanner({
         prayer: chosenKey,
@@ -337,6 +341,7 @@ export default function App() {
       settings.city.timezone,
       settings.numerals,
       settings.selectedAdhanVoice,
+      settings.customPrayerLabels,
     ]
   );
 
@@ -358,12 +363,19 @@ export default function App() {
       sunrise: fmt(computed.times.sunrise),
       dhuhr: fmt(computed.times.dhuhr),
       maghrib: fmt(computed.times.maghrib),
+      labels: {
+        fajr: getPrayerLabel('fajr', settings.customPrayerLabels, true),
+        sunrise: getPrayerLabel('sunrise', settings.customPrayerLabels, true),
+        dhuhr: getPrayerLabel('dhuhr', settings.customPrayerLabels, true),
+        maghrib: getPrayerLabel('maghrib', settings.customPrayerLabels, true),
+      },
     });
   }, [
     settings.showPersistentTimesNotif,
     settings.city.name,
     settings.city.timezone,
     settings.numerals,
+    settings.customPrayerLabels,
     computed.times,
   ]);
 
@@ -390,6 +402,12 @@ export default function App() {
         sunrise: fmt(computed.times.sunrise),
         dhuhr: fmt(computed.times.dhuhr),
         maghrib: fmt(computed.times.maghrib),
+        labels: {
+          fajr: getPrayerLabel('fajr', settings.customPrayerLabels, true),
+          sunrise: getPrayerLabel('sunrise', settings.customPrayerLabels, true),
+          dhuhr: getPrayerLabel('dhuhr', settings.customPrayerLabels, true),
+          maghrib: getPrayerLabel('maghrib', settings.customPrayerLabels, true),
+        },
       });
     },
     [
@@ -397,6 +415,7 @@ export default function App() {
       settings.city.name,
       settings.city.timezone,
       settings.numerals,
+      settings.customPrayerLabels,
     ]
   );
 
@@ -717,6 +736,7 @@ export default function App() {
         {route === 'settings' && (
           <SettingsView
             settings={settings}
+            prayerTimes={computed.times}
             tasbih={tasbih}
             customDuas={customDuas}
             customCities={customCities}
